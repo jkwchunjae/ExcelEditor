@@ -1,8 +1,10 @@
 ﻿using EeCommon;
 using JkwExtensions;
 using Newtonsoft.Json.Linq;
+using System.Globalization;
 using System.Collections.Generic;
 using System.Linq;
+using System.Numerics;
 using System.Text;
 using System.Threading.Tasks;
 
@@ -60,7 +62,13 @@ namespace EeJson
                 case JTokenType.Boolean:
                     return token.Value<bool>();
                 case JTokenType.Integer:
-                    return token.Value<int>();
+                    var number = (double)token;
+                    if (number >= int.MinValue && number <= int.MaxValue)
+                        return (int)number;
+                    if (System.Math.Abs(number) < 1e15)
+                        return number;
+                    // Excel treats the leading apostrophe as a text prefix, preserving every digit.
+                    return "'" + token.ToString(Newtonsoft.Json.Formatting.None);
                 case JTokenType.Float:
                     return token.Value<double>();
                 case JTokenType.String:
@@ -140,6 +148,10 @@ namespace EeJson
                             if (long.TryParse(valueText, out var longValue))
                             {
                                 return new JValue(longValue);
+                            }
+                            if (valueType == ValueType.Integer && BigInteger.TryParse(valueText, NumberStyles.Integer, CultureInfo.InvariantCulture, out var bigInteger))
+                            {
+                                return new JValue(bigInteger);
                             }
                             else if (double.TryParse(valueText, out var doubleValue))
                             {

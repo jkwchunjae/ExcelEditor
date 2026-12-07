@@ -10,6 +10,24 @@ namespace NUnitTestProject1
     {
         IElement _e = new JsonBaseElement("1");
 
+        [TestCase("2147483648", 2147483648d)]
+        [TestCase("-2147483649", -2147483649d)]
+        [TestCase("999999999999999", 999999999999999d)]
+        public void ExcelDisplaysUpToFifteenDigitsAsANumber(string json, double expected)
+        {
+            Assert.AreEqual(expected, new JsonBaseElement(json).GetExcelValue());
+        }
+
+        [TestCase("1000000000000000")]
+        [TestCase("-98765432101234567")]
+        [TestCase("123456789012345678901234567890")]
+        public void LargeIntegersUseExcelTextAndSaveAllDigits(string json)
+        {
+            Assert.AreEqual("'" + json, new JsonBaseElement(json).GetExcelValue());
+            var edited = _e.CreateValueElement(json, json, ValueType.Integer);
+            Assert.AreEqual(json, edited.GetSaveText());
+        }
+
         [Test]
         public void CreateValueElement_int()
         {
