@@ -10,6 +10,7 @@ using System.Windows.Forms;
 using System.IO;
 using EeJson;
 using EeCommon;
+using Newtonsoft.Json.Linq;
 
 namespace ExcelEditorAddIn
 {
@@ -65,11 +66,15 @@ namespace ExcelEditorAddIn
         {
             var baseElement = new JsonBaseElement(jsonText);
 
-            if (baseElement.Type == ElementType.Table)
+            if (baseElement.Type != ElementType.Table ||
+                ((JArray)baseElement.Token).Any(row => row.Type != JTokenType.Object))
             {
-                var jsonTableElement = new JsonTableElement(baseElement);
-                OpenJsonTable(jsonTableElement, filePath);
+                MessageBox.Show("객체 배열 형식의 JSON 파일을 선택해 주세요.", "Excel Editor");
+                return;
             }
+
+            var jsonTableElement = new JsonTableElement(baseElement);
+            OpenJsonTable(jsonTableElement, filePath);
         }
 
         private void OpenJsonTable(JsonTableElement jsonTableElement, string jsonFilePath)
