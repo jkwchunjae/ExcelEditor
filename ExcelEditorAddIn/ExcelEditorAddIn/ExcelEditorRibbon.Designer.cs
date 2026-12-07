@@ -38,6 +38,7 @@ namespace ExcelEditorAddIn
             this.tab1 = this.Factory.CreateRibbonTab();
             this.group1 = this.Factory.CreateRibbonGroup();
             this.JsonOpenButton = this.Factory.CreateRibbonButton();
+            this.JsonCopyButton = this.Factory.CreateRibbonButton();
             this.RecentsDropdown = this.Factory.CreateRibbonDropDown();
             this.FavoriteGroup = this.Factory.CreateRibbonGroup();
             this.openFileDialog1 = new System.Windows.Forms.OpenFileDialog();
@@ -56,6 +57,7 @@ namespace ExcelEditorAddIn
             // group1
             // 
             this.group1.Items.Add(this.JsonOpenButton);
+            this.group1.Items.Add(this.JsonCopyButton);
             this.group1.Items.Add(this.RecentsDropdown);
             this.group1.Label = "Excel Editor";
             this.group1.Name = "group1";
@@ -65,6 +67,12 @@ namespace ExcelEditorAddIn
             this.JsonOpenButton.Label = "Open";
             this.JsonOpenButton.Name = "JsonOpenButton";
             this.JsonOpenButton.Click += new Microsoft.Office.Tools.Ribbon.RibbonControlEventHandler(this.JsonOpenButton_Click);
+            //
+            // JsonCopyButton
+            //
+            this.JsonCopyButton.Label = "JSON 사본 저장";
+            this.JsonCopyButton.Name = "JsonCopyButton";
+            this.JsonCopyButton.Click += new Microsoft.Office.Tools.Ribbon.RibbonControlEventHandler(this.JsonCopyButton_Click);
             // 
             // RecentsDropdown
             // 
@@ -99,6 +107,7 @@ namespace ExcelEditorAddIn
         internal Microsoft.Office.Tools.Ribbon.RibbonTab tab1;
         internal Microsoft.Office.Tools.Ribbon.RibbonGroup group1;
         internal Microsoft.Office.Tools.Ribbon.RibbonButton JsonOpenButton;
+        internal Microsoft.Office.Tools.Ribbon.RibbonButton JsonCopyButton;
         private System.Windows.Forms.OpenFileDialog openFileDialog1;
         internal Microsoft.Office.Tools.Ribbon.RibbonDropDown RecentsDropdown;
         internal Microsoft.Office.Tools.Ribbon.RibbonGroup FavoriteGroup;

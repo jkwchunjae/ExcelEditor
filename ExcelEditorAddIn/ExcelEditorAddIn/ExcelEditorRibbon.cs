@@ -30,6 +30,11 @@ namespace ExcelEditorAddIn
             }
         }
 
+        private void JsonCopyButton_Click(object sender, RibbonControlEventArgs e)
+        {
+            Globals.ThisAddIn.SaveActiveJsonCopy();
+        }
+
         #region Recents
         private void InitRecents()
         {

@@ -67,6 +67,16 @@ namespace ExcelEditorAddIn
             OpenJson(text, filePath);
         }
 
+        public void SaveActiveJsonCopy()
+        {
+            var active = Application.ActiveWorkbook;
+            var document = _workbookData.FirstOrDefault(item => item.Workbook == active);
+            if (document == null)
+                MessageBox.Show("JSON 편집 문서를 먼저 선택해 주세요.", "Excel Editor");
+            else
+                document.SaveJsonCopy();
+        }
+
         private void OpenJson(string jsonText, string filePath)
         {
             JsonBaseElement baseElement;

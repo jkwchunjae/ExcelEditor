@@ -189,8 +189,53 @@ namespace ExcelEditorAddIn
 
         private void Workbook_BeforeSave(bool SaveAsUI, ref bool Cancel)
         {
-            if (!Cancel && !TrySaveChanges())
+            if (Cancel)
+                return;
+            if (SaveAsUI)
+            {
                 Cancel = true;
+                SaveJsonCopy();
+                return;
+            }
+            if (!TrySaveChanges())
+                Cancel = true;
+        }
+
+        public void SaveJsonCopy()
+        {
+            using (var dialog = new SaveFileDialog
+            {
+                Title = "JSON 사본 저장 (원본 계속 편집)",
+                Filter = "JSON 파일 (*.json)|*.json",
+                DefaultExt = "json",
+                AddExtension = true,
+                OverwritePrompt = true,
+                RestoreDirectory = true,
+                InitialDirectory = Path.GetDirectoryName(Path.GetFullPath(FilePath)),
+                FileName = Path.GetFileNameWithoutExtension(FilePath) + " (사본).json",
+            })
+            {
+                if (dialog.ShowDialog() != DialogResult.OK)
+                    return;
+
+                var path = Path.GetFullPath(dialog.FileName);
+                if (!String.Equals(Path.GetExtension(path), ".json", StringComparison.OrdinalIgnoreCase) ||
+                    String.Equals(path, Path.GetFullPath(FilePath), StringComparison.OrdinalIgnoreCase) ||
+                    String.Equals(path, Path.GetFullPath(Element.MetadataFilePath(FilePath)), StringComparison.OrdinalIgnoreCase))
+                {
+                    MessageBox.Show("원본과 열 설정 파일 이외의 .json 경로를 선택해 주세요.", "Excel Editor");
+                    return;
+                }
+                try
+                {
+                    var fingerprint = File.Exists(path) ? Fingerprint(File.ReadAllText(path)) : null;
+                    WriteFile(path, Element.GetSaveText(), ref fingerprint);
+                }
+                catch (Exception ex)
+                {
+                    MessageBox.Show($"JSON 사본을 저장하지 못했습니다.\r\n{path}\r\n{ex.Message}", "Excel Editor");
+                }
+            }
         }
 
         private void Workbook_BeforeClose(ref bool Cancel)
