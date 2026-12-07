@@ -14,6 +14,7 @@ namespace ExcelEditorAddIn
     {
         ITableElement TableElement { get; }
         private readonly IObjectElement[] _rows;
+        private bool _writingDisplay;
 
         List<(string PropertyName, ElementType ElementType, double? Width)> ColumnPropertyInfo = new List<(string PropertyName, ElementType ElementType, double? Width)>();
 
@@ -101,12 +102,50 @@ namespace ExcelEditorAddIn
                     nextRow = lastRow + 1;
                 }
                 valuesRange.Locked = false;
+                FormatColumns();
 
                 // FreezePans 틀고정
                 sheet.Cell(2, 1).Select();
                 Globals.ThisAddIn.Application.ActiveWindow.FreezePanes = true;
             }
 
+        }
+
+        private static void AppendRow(List<(int First, int Last)> runs, int row)
+        {
+            var last = runs.Count - 1;
+            if (last >= 0 && runs[last].Last == row - 1)
+                runs[last] = (runs[last].First, row);
+            else
+                runs.Add((row, row));
+        }
+
+        private void FormatColumns()
+        {
+            var columns = ColumnPropertyInfo.Select((property, index) => new
+            {
+                property.PropertyName,
+                Number = index + 1,
+                Nested = new List<(int First, int Last)>()
+            }).ToDictionary(c => c.PropertyName);
+
+            for (var index = 0; index < _rows.Length; index++)
+            {
+                foreach (var property in _rows[index].Properties)
+                {
+                    if (!(property.Value is IValueElement))
+                        AppendRow(columns[property.Key].Nested, index + 2);
+                }
+            }
+            foreach (var column in columns.Values)
+            {
+                foreach (var run in column.Nested)
+                {
+                    var cells = Worksheet.Range[Worksheet.Cell(run.First, column.Number), Worksheet.Cell(run.Last, column.Number)];
+                    cells.Locked = true;
+                    cells.Interior.Color = System.Drawing.ColorTranslator.ToOle(System.Drawing.Color.Gainsboro);
+                }
+            }
         }
 
         private void AttachEvents()
@@ -140,6 +179,8 @@ namespace ExcelEditorAddIn
 
         private void Worksheet_Change(Excel.Range Target)
         {
+            if (_writingDisplay)
+                return;
             foreach (Excel.Range cell in Target.Cells)
             {
                 WorksheetChanged(cell);
@@ -150,7 +191,7 @@ namespace ExcelEditorAddIn
         /// <param name="cell">변경된 셀: 반드시 셀 하나여야한다.</param>
         private void WorksheetChanged(Excel.Range cell)
         {
-            if (!TryGetCellInfo(cell, out var parentObject, out var fieldName, out var elementType))
+            if (!TryGetCellInfo(cell, out var parentObject, out var fieldName))
             {
                 // 영역 바깥을 수정한 경우
                 return;
@@ -162,89 +203,65 @@ namespace ExcelEditorAddIn
             {
                 if (parentObject.TryGetProperty(fieldName, out var element))
                 {
-                    // 이미 있는 값을 수정하는 경우
-                    if (element.Type == ElementType.Value)
+                    previousValue = element.GetExcelValue();
+                    if (!(element is IValueElement valueElement))
                     {
-                        var valueElement = (IValueElement)element;
-                        previousValue = valueElement.GetExcelValue();
-                        valueElement.UpdateValue((object)cell.Value, (object)cell.Value2);
-                        OnChange();
+                        WriteDisplay(cell, previousValue);
+                        return;
                     }
-                    else // Array, Object, Table
-                    {
-                    }
+                    valueElement.UpdateValue((object)cell.Value, (object)cell.Value2);
                 }
                 else
                 {
-                    // 없던 값을 새로 쓰는 경우
-                    // 부모 객체 정보를 얻어온다.
-                    if (elementType == ElementType.Value)
-                    {
-                        IElement newValue = TableElement.CreateValueElement((object)cell.Value, (object)cell.Value2);
-                        parentObject.Add(fieldName, newValue);
-                        OnChange();
-                    }
-                    else // Array, Object, Table
-                    {
-                    }
+                    var newValue = TableElement.CreateValueElement((object)cell.Value, (object)cell.Value2);
+                    parentObject.Add(fieldName, newValue);
                 }
-            }
-            catch (RequireNumberException ex)
-            {
-                MessageBox.Show(ex.Message);
-                cell.Value = previousValue;
-            }
-            catch (RequireBooleanException ex)
-            {
-                MessageBox.Show(ex.Message);
-                cell.Value = previousValue;
+                OnChange();
             }
             catch (Exception ex)
             {
+                WriteDisplay(cell, previousValue);
                 MessageBox.Show(ex.Message);
+            }
+        }
+
+        private void WriteDisplay(Excel.Range cell, object value)
+        {
+            _writingDisplay = true;
+            try
+            {
+                cell.Value2 = value;
+            }
+            finally
+            {
+                _writingDisplay = false;
             }
         }
 
         private void Worksheet_BeforeDoubleClick(Excel.Range Target, ref bool Cancel)
         {
-            if (TryGetCellInfo(Target, out var row, out var key, out _) && row.TryGetProperty(key, out var element))
+            if (TryGetCellInfo(Target, out var row, out var key) && row.TryGetProperty(key, out var element) && !(element is IValueElement))
             {
-                if (element.Type == ElementType.Table)
-                {
-                    Cancel = true;
-                }
-                else if (element.Type == ElementType.Array)
-                {
-                    Cancel = true;
-                }
-                else if (element.Type == ElementType.Object)
-                {
-                    Cancel = true;
-                }
-                else
-                {
-                    Cancel = false;
-                }
+                Cancel = true;
+                MessageBox.Show("중첩된 객체와 배열은 읽기 전용입니다.", "Excel Editor");
             }
         }
 
         private bool TryGetCellInfo(Excel.Range cell,
             out IObjectElement objectElement,
-            out string propertyName,
-            out ElementType elementType)
+            out string propertyName)
         {
             var row = cell.Row - 2;
             var column = cell.Column - 1;
             if (row >= 0 && row < _rows.Length && column >= 0 && column < ColumnPropertyInfo.Count)
             {
                 objectElement = _rows[row];
-                (propertyName, elementType, _) = ColumnPropertyInfo[column];
+                propertyName = ColumnPropertyInfo[column].PropertyName;
 
                 return true;
             }
             objectElement = null;
             propertyName = null;
-            elementType = ElementType.Null;
             return false;
         }
 
