@@ -43,7 +43,7 @@ namespace ExcelEditorAddIn
 
         private void CreateWorkbookFile()
         {
-            var workbookPath = PathOf.TemporaryFilePath(Path.GetFileNameWithoutExtension(FilePath));
+            var workbookPath = PathOf.TemporaryFilePath(FilePath);
             if (!Directory.Exists(PathOf.LocalRootDirectory))
             {
                 Directory.CreateDirectory(PathOf.LocalRootDirectory);
