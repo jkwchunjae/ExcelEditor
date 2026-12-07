@@ -16,6 +16,8 @@ namespace ExcelEditorAddIn
 
     public class Recents
     {
+        private const int MaxItems = 20;
+
         public static event EventHandler<List<RecentItem>> ItemUpdated;
         public static List<RecentItem> Items
         {
@@ -29,7 +31,7 @@ namespace ExcelEditorAddIn
                         var recents = JsonConvert.DeserializeObject<List<RecentItem>>(jsonText);
                         return recents
                             .OrderByDescending(x => x.OpenedTime)
-                            .Take(20)
+                            .Take(MaxItems)
                             .ToList();
                     }
                     catch
@@ -51,19 +53,14 @@ namespace ExcelEditorAddIn
         public static void Update(string filePath)
         {
             var items = Items;
-            if (items.Any(x => x.FilePath == filePath))
+            items.RemoveAll(x => x.FilePath == filePath);
+            items.Insert(0, new RecentItem
             {
-                var item = items.Find(x => x.FilePath == filePath);
-                item.OpenedTime = DateTime.Now;
-            }
-            else
-            {
-                items.Add(new RecentItem
-                {
-                    FilePath = filePath,
-                    OpenedTime = DateTime.Now,
-                });
-            }
+                FilePath = filePath,
+                OpenedTime = DateTime.Now,
+            });
+            if (items.Count > MaxItems)
+                items.RemoveAt(MaxItems);
 
             Items = items;
 
