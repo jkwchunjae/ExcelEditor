@@ -183,6 +183,7 @@ namespace ExcelEditorAddIn
                     {
                         IElement newValue = TableElement.CreateValueElement((object)cell.Value, (object)cell.Value2);
                         parentObject.Add(fieldName, newValue);
+                        Elements.Add((cell, newValue));
                         OnChange();
                     }
                     else // Array, Object, Table
