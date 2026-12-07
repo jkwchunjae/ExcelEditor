@@ -94,13 +94,13 @@ namespace ExcelEditorAddIn
             }
 
             var jsonTableElement = new JsonTableElement(baseElement);
-            OpenJsonTable(jsonTableElement, filePath);
+            OpenJsonTable(jsonTableElement, filePath, jsonText);
             Recents.Update(filePath);
         }
 
-        private void OpenJsonTable(JsonTableElement jsonTableElement, string jsonFilePath)
+        private void OpenJsonTable(JsonTableElement jsonTableElement, string jsonFilePath, string originalText)
         {
-            var workbookData = new TableWorkbook(jsonTableElement, jsonFilePath);
+            var workbookData = new TableWorkbook(jsonTableElement, jsonFilePath, originalText);
             workbookData.Open();
             workbookData.Save();
             workbookData.AttachEvents();

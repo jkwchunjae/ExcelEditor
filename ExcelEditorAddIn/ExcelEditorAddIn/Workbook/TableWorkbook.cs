@@ -14,8 +14,8 @@ namespace ExcelEditorAddIn
     {
         public ITableElement TableElement { get; private set; }
 
-        public TableWorkbook(ITableElement tableElement, string filePath)
-            : base(tableElement, filePath)
+        public TableWorkbook(ITableElement tableElement, string filePath, string originalText = null)
+            : base(tableElement, filePath, originalText)
         {
             TableElement = tableElement;
 
