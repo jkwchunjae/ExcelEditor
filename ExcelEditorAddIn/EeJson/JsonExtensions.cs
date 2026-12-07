@@ -107,7 +107,7 @@ namespace EeJson
         {
             if (value == null)
             {
-                return new JValue((string)null);
+                return JValue.CreateNull();
             }
             else
             {
@@ -135,13 +135,15 @@ namespace EeJson
         {
             if (value == null)
             {
-                return new JValue((string)null);
+                return JValue.CreateNull();
             }
             else
             {
                 string valueText = value.ToString();
                 switch (valueType)
                 {
+                    case ValueType.Null:
+                        return value2 is string text ? new JValue(text) : CreateJValue(value, value2);
                     case ValueType.Integer:
                     case ValueType.Float:
                         {

@@ -10,6 +10,18 @@ namespace NUnitTestProject1
     {
         IElement _e = new JsonBaseElement("1");
 
+        [TestCase(12d, ValueType.Integer, "12")]
+        [TestCase(2.75d, ValueType.Float, "2.75")]
+        [TestCase(false, ValueType.Boolean, "false")]
+        [TestCase("00123", ValueType.String, "\"00123\"")]
+        public void ReplacingNullUsesTheEnteredExcelType(object value, ValueType expectedType, string json)
+        {
+            var field = _e.CreateValueElement(null, null);
+            field.UpdateValue(value, value);
+            Assert.AreEqual(expectedType, field.ValueType);
+            Assert.AreEqual(json, field.GetSaveText());
+        }
+
         [TestCase("2147483648", 2147483648d)]
         [TestCase("-2147483649", -2147483649d)]
         [TestCase("999999999999999", 999999999999999d)]
