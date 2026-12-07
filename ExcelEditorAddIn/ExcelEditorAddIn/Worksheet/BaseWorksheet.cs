@@ -20,8 +20,6 @@ namespace ExcelEditorAddIn
         protected CommandBars CommandBars => Globals.ThisAddIn.Application.CommandBars;
         protected Metadata Metadata { get; }
 
-        protected List<(Excel.Range Cell, IElement Element)> Elements;
-
         public event EventHandler Changed;
 
         protected ColumnSetting _columnSetting;
@@ -90,48 +88,6 @@ namespace ExcelEditorAddIn
 
         public virtual void UpdateMetadata()
         {
-        }
-
-        protected bool TryGetElement(Excel.Range cell, out IElement element)
-        {
-            if (Elements.Any(x => x.Cell.Address == cell.Address))
-            {
-                (_, element) = Elements.First(x => x.Cell.Address == cell.Address);
-                return true;
-            }
-            element = null;
-            return false;
-        }
-
-        protected bool TryGetExistElement(Excel.Range cell, out IElement element)
-        {
-            if (TryGetElement(cell, out element))
-            {
-                if (element != null)
-                {
-                    return true;
-                }
-            }
-            element = null;
-            return false;
-        }
-
-        protected bool IsInArea(Excel.Range cell)
-        {
-            // Elements 최대 최소 범위 안에 들어있어야 함.
-            var minRow = Elements.Min(x => x.Cell.Row);
-            var maxRow = Elements.Max(x => x.Cell.Row);
-            var minColumn = Elements.Min(x => x.Cell.Column);
-            var maxColumn = Elements.Max(x => x.Cell.Column);
-
-            if (cell.Row >= minRow && cell.Row <= maxRow)
-            {
-                if (cell.Column >= minColumn && cell.Column <= maxColumn)
-                {
-                    return true;
-                }
-            }
-            return false;
         }
 
         protected void OnChange()

@@ -13,6 +13,7 @@ namespace ExcelEditorAddIn
     public class TableWorksheet : BaseWorksheet
     {
         ITableElement TableElement { get; }
+        private readonly IObjectElement[] _rows;
 
         List<(string PropertyName, ElementType ElementType, double? Width)> ColumnPropertyInfo = new List<(string PropertyName, ElementType ElementType, double? Width)>();
 
@@ -23,6 +24,7 @@ namespace ExcelEditorAddIn
             : base(element, workbook, worksheet, path, metadata)
         {
             TableElement = element;
+            _rows = element.Elements.ToArray();
 
             ApplyMetadata();
             SpreadElement();
@@ -59,8 +61,11 @@ namespace ExcelEditorAddIn
             });
 
             // Auto filter, Auto fit
-            sheet.Cell(1, 1).AutoFilter(1, VisibleDropDown: true);
-            sheet.Columns.AutoFit();
+            if (ColumnPropertyInfo.Count > 0)
+            {
+                sheet.Cell(1, 1).AutoFilter(1, VisibleDropDown: true);
+                sheet.Range[sheet.Cell(1, 1), sheet.Cell(1, ColumnPropertyInfo.Count)].Columns.AutoFit();
+            }
 
             ColumnPropertyInfo.ForEach((propertyInfo, index) =>
             {
@@ -83,10 +88,10 @@ namespace ExcelEditorAddIn
             #endregion
 
             // values
-            if (table.Any)
+            if (table.Any && ColumnPropertyInfo.Count > 0)
             {
                 var minCell = sheet.Cell(2, 1);
-                var maxCell = sheet.Cell(1 + table.Length, table.Properties.Count());
+                var maxCell = sheet.Cell(1 + table.Length, ColumnPropertyInfo.Count);
                 Excel.Range valuesRange = sheet.Range[minCell, maxCell];
                 var values = table.GetExcelArray(ColumnPropertyInfo.Select(x => x.PropertyName));
                 valuesRange.Value2 = values;
@@ -97,17 +102,6 @@ namespace ExcelEditorAddIn
                 Globals.ThisAddIn.Application.ActiveWindow.FreezePanes = true;
             }
 
-            Elements = table.Elements
-                .Select((obj, i) => new { IObject = obj, Index = i })
-                .SelectMany(x => x.IObject.Properties.Select(property =>
-                {
-                    var propertyIndex = ColumnPropertyInfo.FindIndex(e => e.PropertyName == property.Key);
-                    var column = propertyIndex + 1;
-                    var row = x.Index + 2;
-                    var cell = sheet.Cell(row, column);
-                    return (cell, property.Value);
-                }))
-                .ToList();
         }
 
         private void AttachEvents()
@@ -151,7 +145,7 @@ namespace ExcelEditorAddIn
         /// <param name="cell">변경된 셀: 반드시 셀 하나여야한다.</param>
         private void WorksheetChanged(Excel.Range cell)
         {
-            if (IsInArea(cell) == false)
+            if (!TryGetCellInfo(cell, out var parentObject, out var fieldName, out var elementType))
             {
                 // 영역 바깥을 수정한 경우
                 return;
@@ -161,7 +155,7 @@ namespace ExcelEditorAddIn
 
             try
             {
-                if (TryGetExistElement(cell, out var element))
+                if (parentObject.TryGetProperty(fieldName, out var element))
                 {
                     // 이미 있는 값을 수정하는 경우
                     if (element.Type == ElementType.Value)
@@ -175,7 +169,7 @@ namespace ExcelEditorAddIn
                     {
                     }
                 }
-                else if (TryGetElementInfo(cell, out var parentObject, out var fieldName, out var elementType))
+                else
                 {
                     // 없던 값을 새로 쓰는 경우
                     // 부모 객체 정보를 얻어온다.
@@ -183,7 +177,6 @@ namespace ExcelEditorAddIn
                     {
                         IElement newValue = TableElement.CreateValueElement((object)cell.Value, (object)cell.Value2);
                         parentObject.Add(fieldName, newValue);
-                        Elements.Add((cell, newValue));
                         OnChange();
                     }
                     else // Array, Object, Table
@@ -209,7 +202,7 @@ namespace ExcelEditorAddIn
 
         private void Worksheet_BeforeDoubleClick(Excel.Range Target, ref bool Cancel)
         {
-            if (TryGetExistElement(Target, out var element))
+            if (TryGetCellInfo(Target, out var row, out var key, out _) && row.TryGetProperty(key, out var element))
             {
                 if (element.Type == ElementType.Table)
                 {
@@ -230,15 +223,17 @@ namespace ExcelEditorAddIn
             }
         }
 
-        private bool TryGetElementInfo(Excel.Range cell,
+        private bool TryGetCellInfo(Excel.Range cell,
             out IObjectElement objectElement,
             out string propertyName,
             out ElementType elementType)
         {
-            if (IsInArea(cell))
+            var row = cell.Row - 2;
+            var column = cell.Column - 1;
+            if (row >= 0 && row < _rows.Length && column >= 0 && column < ColumnPropertyInfo.Count)
             {
-                objectElement = TableElement.Elements.ElementAt(cell.Row - 2);
-                (propertyName, elementType, _) = ColumnPropertyInfo[cell.Column - 1];
+                objectElement = _rows[row];
+                (propertyName, elementType, _) = ColumnPropertyInfo[column];
 
                 return true;
             }
