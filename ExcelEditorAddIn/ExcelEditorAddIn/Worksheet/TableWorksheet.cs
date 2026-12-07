@@ -15,6 +15,7 @@ namespace ExcelEditorAddIn
         ITableElement TableElement { get; }
         private readonly IObjectElement[] _rows;
         private readonly HashSet<string> _stringFields = new HashSet<string>();
+        private readonly string _defaultNumberFormat;
         private bool _writingDisplay;
 
         List<(string PropertyName, ElementType ElementType, double? Width)> ColumnPropertyInfo = new List<(string PropertyName, ElementType ElementType, double? Width)>();
@@ -27,6 +28,7 @@ namespace ExcelEditorAddIn
         {
             TableElement = element;
             _rows = element.Elements.ToArray();
+            _defaultNumberFormat = (string)worksheet.Cell(2, 1).NumberFormat;
 
             ApplyMetadata();
             SpreadElement();
@@ -309,7 +311,7 @@ namespace ExcelEditorAddIn
             if (selected == current)
                 return;
 
-            Target.NumberFormat = selected == BlankState.EmptyString || _stringFields.Contains(key) ? "@" : "General";
+            Target.NumberFormat = selected == BlankState.EmptyString || _stringFields.Contains(key) ? "@" : _defaultNumberFormat;
             WriteDisplay(Target, null);
             SetBlankState(row, key, value, selected);
             OnChange();
