@@ -43,6 +43,7 @@ namespace ExcelEditorAddIn
             private set
             {
                 var jsonText = JsonConvert.SerializeObject(value, Formatting.Indented);
+                Directory.CreateDirectory(PathOf.LocalRootDirectory);
                 File.WriteAllText(PathOf.RecentsPath(), jsonText, Encoding.UTF8);
             }
         }
