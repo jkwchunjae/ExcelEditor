@@ -10,6 +10,7 @@ using System.Windows.Forms;
 using System.IO;
 using EeJson;
 using EeCommon;
+using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 
 namespace ExcelEditorAddIn
@@ -47,27 +48,48 @@ namespace ExcelEditorAddIn
 
         public void OpenFile(string filePath)
         {
-            // TODO: json syntax error
             if (TryActivateOpenWorkbook(filePath))
             {
                 Recents.Update(filePath);
                 return;
             }
 
-            var text = File.ReadAllText(filePath);
-
-            // if json format
+            string text;
+            try
+            {
+                text = File.ReadAllText(filePath);
+            }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+            {
+                MessageBox.Show($"{filePath}\n{ex.Message}", "JSON 파일 열기");
+                return;
+            }
             OpenJson(text, filePath);
         }
 
         private void OpenJson(string jsonText, string filePath)
         {
-            var baseElement = new JsonBaseElement(jsonText);
-
-            if (baseElement.Type != ElementType.Table ||
-                ((JArray)baseElement.Token).Any(row => row.Type != JTokenType.Object))
+            JsonBaseElement baseElement;
+            try
             {
-                MessageBox.Show("객체 배열 형식의 JSON 파일을 선택해 주세요.", "Excel Editor");
+                baseElement = new JsonBaseElement(jsonText);
+            }
+            catch (JsonReaderException ex)
+            {
+                MessageBox.Show($"{filePath}\nJSON 구문 오류 ({ex.LineNumber}행 {ex.LinePosition}열)\n{ex.Message}", "JSON 파일 열기");
+                return;
+            }
+
+            if (!(baseElement.Token is JArray rows))
+            {
+                MessageBox.Show($"{filePath}\n객체 배열이 필요합니다. 예: [{{\"id\":1}}]\n현재 루트 형식: {baseElement.Token.Type}", "JSON 파일 열기");
+                return;
+            }
+
+            var invalidRow = rows.FirstOrDefault(row => row.Type != JTokenType.Object);
+            if (invalidRow != null)
+            {
+                MessageBox.Show($"{filePath}\n${invalidRow.Path} 위치에 객체가 필요합니다. 현재 형식: {invalidRow.Type}", "JSON 파일 열기");
                 return;
             }
 
