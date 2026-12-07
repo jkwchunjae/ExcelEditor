@@ -155,7 +155,11 @@ namespace ExcelEditorAddIn
                         if (value.ValueType == EeCommon.ValueType.String)
                             AppendRow(column.Text, index + 2);
                         else if (value.ValueType != EeCommon.ValueType.Null)
+                        {
                             column.HasOtherValues = true;
+                            if (value.ValueType == EeCommon.ValueType.Integer && value.GetExcelValue() is string)
+                                AppendRow(column.Text, index + 2);
+                        }
                     }
                     else
                     {
