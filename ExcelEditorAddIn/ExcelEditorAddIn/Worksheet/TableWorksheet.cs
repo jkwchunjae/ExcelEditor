@@ -14,6 +14,7 @@ namespace ExcelEditorAddIn
     {
         ITableElement TableElement { get; }
         private readonly IObjectElement[] _rows;
+        private readonly HashSet<string> _stringFields = new HashSet<string>();
         private bool _writingDisplay;
 
         List<(string PropertyName, ElementType ElementType, double? Width)> ColumnPropertyInfo = new List<(string PropertyName, ElementType ElementType, double? Width)>();
@@ -94,6 +95,8 @@ namespace ExcelEditorAddIn
                 var minCell = sheet.Cell(2, 1);
                 var maxCell = sheet.Cell(1 + table.Length, ColumnPropertyInfo.Count);
                 Excel.Range valuesRange = sheet.Range[minCell, maxCell];
+                valuesRange.Locked = false;
+                FormatColumns();
                 var nextRow = 2;
                 foreach (var values in table.GetExcelArrayBlocks(ColumnPropertyInfo.Select(x => x.PropertyName)))
                 {
@@ -101,8 +104,6 @@ namespace ExcelEditorAddIn
                     sheet.Range[sheet.Cell(nextRow, 1), sheet.Cell(lastRow, ColumnPropertyInfo.Count)].Value2 = values;
                     nextRow = lastRow + 1;
                 }
-                valuesRange.Locked = false;
-                FormatColumns();
 
                 // FreezePans 틀고정
                 sheet.Cell(2, 1).Select();
@@ -120,28 +121,59 @@ namespace ExcelEditorAddIn
                 runs.Add((row, row));
         }
 
+        private sealed class ColumnFormat
+        {
+            public int Number;
+            public bool HasOtherValues;
+            public readonly List<(int First, int Last)> Nested = new List<(int, int)>();
+            public readonly List<(int First, int Last)> Text = new List<(int, int)>();
+        }
+
+        private Excel.Range ColumnRange(int column, int firstRow, int lastRow)
+        {
+            return Worksheet.Range[Worksheet.Cell(firstRow, column), Worksheet.Cell(lastRow, column)];
+        }
+
         private void FormatColumns()
         {
-            var columns = ColumnPropertyInfo.Select((property, index) => new
-            {
-                property.PropertyName,
-                Number = index + 1,
-                Nested = new List<(int First, int Last)>()
-            }).ToDictionary(c => c.PropertyName);
+            var columns = ColumnPropertyInfo.Select((p, i) => (p.PropertyName, Format: new ColumnFormat { Number = i + 1 }))
+                .ToDictionary(c => c.PropertyName, c => c.Format);
 
             for (var index = 0; index < _rows.Length; index++)
             {
                 foreach (var property in _rows[index].Properties)
                 {
-                    if (!(property.Value is IValueElement))
-                        AppendRow(columns[property.Key].Nested, index + 2);
+                    var column = columns[property.Key];
+                    if (property.Value is IValueElement value)
+                    {
+                        if (value.ValueType == EeCommon.ValueType.String)
+                            AppendRow(column.Text, index + 2);
+                        else if (value.ValueType != EeCommon.ValueType.Null)
+                            column.HasOtherValues = true;
+                    }
+                    else
+                    {
+                        column.HasOtherValues = true;
+                        AppendRow(column.Nested, index + 2);
+                    }
                 }
             }
-            foreach (var column in columns.Values)
+            foreach (var entry in columns)
             {
+                var column = entry.Value;
+                if (column.Text.Count > 0 && !column.HasOtherValues)
+                {
+                    _stringFields.Add(entry.Key);
+                    ColumnRange(column.Number, 2, _rows.Length + 1).NumberFormat = "@";
+                }
+                else
+                {
+                    foreach (var run in column.Text)
+                        ColumnRange(column.Number, run.First, run.Last).NumberFormat = "@";
+                }
                 foreach (var run in column.Nested)
                 {
-                    var cells = Worksheet.Range[Worksheet.Cell(run.First, column.Number), Worksheet.Cell(run.Last, column.Number)];
+                    var cells = ColumnRange(column.Number, run.First, run.Last);
                     cells.Locked = true;
                     cells.Interior.Color = System.Drawing.ColorTranslator.ToOle(System.Drawing.Color.Gainsboro);
                 }
@@ -213,7 +245,10 @@ namespace ExcelEditorAddIn
                 }
                 else
                 {
-                    var newValue = TableElement.CreateValueElement((object)cell.Value, (object)cell.Value2);
+                    object input = cell.Value2;
+                    var newValue = _stringFields.Contains(fieldName)
+                        ? TableElement.CreateValueElement(input, input, EeCommon.ValueType.String)
+                        : TableElement.CreateValueElement((object)cell.Value, input);
                     parentObject.Add(fieldName, newValue);
                 }
                 OnChange();
