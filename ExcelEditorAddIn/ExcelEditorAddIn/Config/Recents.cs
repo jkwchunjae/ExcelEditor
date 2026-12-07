@@ -1,6 +1,7 @@
 ﻿using Newtonsoft.Json;
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Text;
@@ -62,7 +63,14 @@ namespace ExcelEditorAddIn
             if (items.Count > MaxItems)
                 items.RemoveAt(MaxItems);
 
-            Items = items;
+            try
+            {
+                Items = items;
+            }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+            {
+                Trace.TraceWarning("최근 파일 목록을 저장할 수 없습니다. {0}", ex.Message);
+            }
 
             ItemUpdated?.Invoke(null, items);
         }
