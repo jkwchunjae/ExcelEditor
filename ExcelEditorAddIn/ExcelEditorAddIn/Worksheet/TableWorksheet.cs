@@ -93,8 +93,13 @@ namespace ExcelEditorAddIn
                 var minCell = sheet.Cell(2, 1);
                 var maxCell = sheet.Cell(1 + table.Length, ColumnPropertyInfo.Count);
                 Excel.Range valuesRange = sheet.Range[minCell, maxCell];
-                var values = table.GetExcelArray(ColumnPropertyInfo.Select(x => x.PropertyName));
-                valuesRange.Value2 = values;
+                var nextRow = 2;
+                foreach (var values in table.GetExcelArrayBlocks(ColumnPropertyInfo.Select(x => x.PropertyName)))
+                {
+                    var lastRow = nextRow + values.GetLength(0) - 1;
+                    sheet.Range[sheet.Cell(nextRow, 1), sheet.Cell(lastRow, ColumnPropertyInfo.Count)].Value2 = values;
+                    nextRow = lastRow + 1;
+                }
                 valuesRange.Locked = false;
 
                 // FreezePans 틀고정

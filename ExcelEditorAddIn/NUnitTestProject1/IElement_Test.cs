@@ -28,5 +28,32 @@ namespace NUnitTestProject1
             Assert.IsTrue(JToken.DeepEquals(JArray.Parse(@"[{""v"":2},{""v"":[]},{""V"":null}]"),
                 JArray.Parse(table.GetSaveText())));
         }
+
+        [Test]
+        public void SparseRowsKeepTheirCoordinatesAcrossBlockBoundaries()
+        {
+            var columns = Enumerable.Range(0, 100).Select(i => "C" + i).ToArray();
+            var data = new JArray();
+            for (var i = 0; i < 2000; i++)
+                data.Add(new JObject { [columns[i % columns.Length]] = i });
+
+            var table = new JsonTableElement(data);
+            var row = 0;
+            var blockCount = 0;
+            foreach (var block in table.GetExcelArrayBlocks(columns))
+            {
+                blockCount++;
+                Assert.AreEqual(columns.Length, block.GetLength(1));
+                for (var local = 0; local < block.GetLength(0); local++, row++)
+                {
+                    Assert.AreEqual(row, block[local, row % columns.Length]);
+                    Assert.IsNull(block[local, (row + 1) % columns.Length]);
+                }
+            }
+            Assert.Greater(blockCount, 1);
+            Assert.AreEqual(table.Length, row);
+            Assert.IsEmpty(table.GetExcelArrayBlocks(new string[0]));
+            Assert.IsEmpty(new JsonTableElement(new JArray()).GetExcelArrayBlocks(columns));
+        }
     }
 }
