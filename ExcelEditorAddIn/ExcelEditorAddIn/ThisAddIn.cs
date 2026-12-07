@@ -26,34 +26,32 @@ namespace ExcelEditorAddIn
         {
         }
 
-        private bool AlreadyOpened(string jsonFilePath, out BaseWorkbook workbookData)
+        private bool TryActivateOpenWorkbook(string jsonFilePath)
         {
             var found = _workbookData.FirstOrDefault(x => x.FilePath == jsonFilePath);
-            workbookData = null;
-            if (found != null)
+            if (found == null)
+                return false;
+
+            try
             {
-                workbookData = found;
+                found.Workbook.Activate();
+                return true;
             }
-            return found != null;
+            catch (Exception ex)
+            {
+                _workbookData.Remove(found);
+                MessageBox.Show(ex.Message);
+                return false;
+            }
         }
 
         public void OpenFile(string filePath)
         {
             // TODO: json syntax error
-            Recents.Update(filePath);
-
-            if (AlreadyOpened(filePath, out var workbookData))
+            if (TryActivateOpenWorkbook(filePath))
             {
-                try
-                {
-                    workbookData.Workbook.Activate();
-                    return;
-                }
-                catch (Exception ex)
-                {
-                    _workbookData.Remove(workbookData);
-                    MessageBox.Show(ex.Message);
-                }
+                Recents.Update(filePath);
+                return;
             }
 
             var text = File.ReadAllText(filePath);
@@ -75,6 +73,7 @@ namespace ExcelEditorAddIn
 
             var jsonTableElement = new JsonTableElement(baseElement);
             OpenJsonTable(jsonTableElement, filePath);
+            Recents.Update(filePath);
         }
 
         private void OpenJsonTable(JsonTableElement jsonTableElement, string jsonFilePath)
