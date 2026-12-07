@@ -19,6 +19,20 @@ namespace NUnitTestProject1
         };
 
         [Test]
+        public void NullColumnEntryDoesNotHideOrDuplicateExistingSetting()
+        {
+            var original = new ColumnSetting { Path = "/" };
+            var metadata = new Metadata { Columns = new List<ColumnSetting> { null, original } };
+            Assert.AreSame(original, metadata.GetColumnSetting("/"));
+
+            var updated = new ColumnSetting { Path = "/" };
+            metadata.SetColumnSetting(updated);
+
+            Assert.AreSame(updated, metadata.GetColumnSetting("/"));
+            Assert.AreEqual(2, metadata.Columns.Count);
+        }
+
+        [Test]
         public void PropertyInfo_Order_Test1()
         {
             var columnSetting = new ColumnSetting()

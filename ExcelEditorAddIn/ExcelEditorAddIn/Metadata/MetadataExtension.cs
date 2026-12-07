@@ -18,7 +18,7 @@ namespace ExcelEditorAddIn
                 return null;
             }
 
-            var columnSetting = metadata.Columns.FirstOrDefault(x => MatchPath(x.Path, path));
+            var columnSetting = metadata.Columns.FirstOrDefault(x => x != null && MatchPath(x.Path, path));
 
             return columnSetting;
         }
@@ -33,7 +33,7 @@ namespace ExcelEditorAddIn
             else
             {
                 // 순서를 바꾸지 않게 하기 위해서 이렇게 처리함.
-                var index = metadata.Columns.FindIndex(x => MatchPath(x.Path, columnSetting.Path));
+                var index = metadata.Columns.FindIndex(x => x != null && MatchPath(x.Path, columnSetting.Path));
                 if (index == -1)
                 {
                     metadata.Columns.Add(columnSetting);
