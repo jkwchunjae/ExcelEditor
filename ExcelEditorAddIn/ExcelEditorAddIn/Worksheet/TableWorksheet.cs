@@ -34,6 +34,7 @@ namespace ExcelEditorAddIn
             CreateContextMenus();
 
             Worksheet.Protect(
+                UserInterfaceOnly: true,
                 AllowFiltering: true);
         }
 
@@ -97,6 +98,11 @@ namespace ExcelEditorAddIn
                 Excel.Range valuesRange = sheet.Range[minCell, maxCell];
                 valuesRange.Locked = false;
                 FormatColumns();
+                var help = valuesRange.Validation;
+                help.Add(Excel.XlDVType.xlValidateInputOnly);
+                help.InputTitle = "JSON 셀 편집";
+                help.InputMessage = "Delete는 기존 속성을 null로 바꿉니다. 빈 셀을 두 번 눌러 속성 없음, null, 빈 문자열 중 하나를 선택할 수 있습니다.";
+                help.ShowInput = true;
                 var nextRow = 2;
                 foreach (var values in table.GetExcelArrayBlocks(ColumnPropertyInfo.Select(x => x.PropertyName)))
                 {
@@ -246,6 +252,8 @@ namespace ExcelEditorAddIn
                 else
                 {
                     object input = cell.Value2;
+                    if (input == null)
+                        return;
                     var newValue = _stringFields.Contains(fieldName)
                         ? TableElement.CreateValueElement(input, input, EeCommon.ValueType.String)
                         : TableElement.CreateValueElement((object)cell.Value, input);
@@ -275,10 +283,86 @@ namespace ExcelEditorAddIn
 
         private void Worksheet_BeforeDoubleClick(Excel.Range Target, ref bool Cancel)
         {
-            if (TryGetCellInfo(Target, out var row, out var key) && row.TryGetProperty(key, out var element) && !(element is IValueElement))
+            if (!TryGetCellInfo(Target, out var row, out var key))
+                return;
+
+            row.TryGetProperty(key, out var element);
+            if (element != null && !(element is IValueElement))
             {
                 Cancel = true;
                 MessageBox.Show("중첩된 객체와 배열은 읽기 전용입니다.", "Excel Editor");
+                return;
+            }
+            var value = (IValueElement)element;
+            if (value != null && value.ValueType != EeCommon.ValueType.Null &&
+                !(value.ValueType == EeCommon.ValueType.String && Equals(value.GetExcelValue(), string.Empty)))
+                return;
+
+            Cancel = true;
+            var current = value == null ? BlankState.Missing :
+                value.ValueType == EeCommon.ValueType.Null ? BlankState.Null : BlankState.EmptyString;
+            var selected = SelectBlankState(key, current);
+            if (selected == current)
+                return;
+
+            Target.NumberFormat = selected == BlankState.EmptyString || _stringFields.Contains(key) ? "@" : "General";
+            WriteDisplay(Target, null);
+            SetBlankState(row, key, value, selected);
+            OnChange();
+        }
+
+        private enum BlankState { Missing, Null, EmptyString }
+
+        private void SetBlankState(IObjectElement row, string key, IValueElement existing, BlankState state)
+        {
+            if (state == BlankState.Missing)
+            {
+                row.Remove(key);
+                return;
+            }
+            var text = state == BlankState.EmptyString ? string.Empty : null;
+            if (existing == null)
+                row.Add(key, TableElement.CreateValueElement(text, text, EeCommon.ValueType.String));
+            else
+                existing.UpdateValue(text, text);
+        }
+
+        private static BlankState SelectBlankState(string key, BlankState current)
+        {
+            using (var dialog = new Form
+            {
+                Text = "JSON 빈 값 편집",
+                StartPosition = FormStartPosition.CenterParent,
+                FormBorderStyle = FormBorderStyle.FixedDialog,
+                MinimizeBox = false,
+                MaximizeBox = false,
+                ShowInTaskbar = false,
+                AutoSize = true,
+                AutoSizeMode = AutoSizeMode.GrowAndShrink
+            })
+            {
+                var layout = new FlowLayoutPanel
+                {
+                    AutoSize = true, FlowDirection = FlowDirection.TopDown,
+                    WrapContents = false, Padding = new Padding(12)
+                };
+                dialog.Controls.Add(layout);
+                layout.Controls.Add(new Label { Text = key, AutoSize = true, UseMnemonic = false,
+                    MaximumSize = new System.Drawing.Size(420, 0) });
+                var missing = new RadioButton { Text = "속성 없음 (키 제거)", AutoSize = true, Checked = current == BlankState.Missing };
+                var explicitNull = new RadioButton { Text = "null", AutoSize = true, Checked = current == BlankState.Null };
+                var emptyString = new RadioButton { Text = "빈 문자열 (\"\")", AutoSize = true, Checked = current == BlankState.EmptyString };
+                layout.Controls.AddRange(new Control[] { missing, explicitNull, emptyString });
+                var buttons = new FlowLayoutPanel { AutoSize = true, WrapContents = false };
+                var ok = new Button { Text = "적용", DialogResult = DialogResult.OK };
+                var cancel = new Button { Text = "취소", DialogResult = DialogResult.Cancel };
+                buttons.Controls.AddRange(new Control[] { ok, cancel });
+                layout.Controls.Add(buttons);
+                dialog.AcceptButton = ok;
+                dialog.CancelButton = cancel;
+                if (dialog.ShowDialog() != DialogResult.OK)
+                    return current;
+                return missing.Checked ? BlankState.Missing : explicitNull.Checked ? BlankState.Null : BlankState.EmptyString;
             }
         }
 
