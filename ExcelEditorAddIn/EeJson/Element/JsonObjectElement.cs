@@ -29,6 +29,17 @@ namespace EeJson
             JObject = (JObject)baseElement.Token;
         }
 
+        public bool TryGetProperty(string key, out IElement value)
+        {
+            if (JObject.TryGetValue(key, out var token))
+            {
+                value = token.ToJsonElement();
+                return true;
+            }
+            value = null;
+            return false;
+        }
+
         public void Add(string key, IElement value)
         {
             var jsonBaseElement = (JsonBaseElement)value;

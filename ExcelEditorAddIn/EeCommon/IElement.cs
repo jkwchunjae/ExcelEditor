@@ -64,6 +64,7 @@ namespace EeCommon
     public interface IObjectElement : IElement
     {
         IReadOnlyDictionary<string, IElement> Properties { get; }
+        bool TryGetProperty(string key, out IElement value);
         void Add(string key, IElement value);
         void Remove(string key);
     }

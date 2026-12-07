@@ -17,9 +17,20 @@ namespace EeJson
         public IEnumerable<IObjectElement> Elements
             => JArray.Select(x => new JsonObjectElement((JObject)x));
         public IEnumerable<(string PropertyName, ElementType ElementType)> Properties
-            => Elements.SelectMany(x => x.Properties
-                .Select(property => (property.Key, property.Value.Type)))
-                .Distinct();
+        {
+            get
+            {
+                var names = new HashSet<string>(StringComparer.Ordinal);
+                foreach (JObject row in JArray)
+                {
+                    foreach (var property in row.Properties())
+                    {
+                        if (names.Add(property.Name))
+                            yield return (property.Name, new JsonBaseElement(property.Value).Type);
+                    }
+                }
+            }
+        }
 
         private JArray JArray;
         public JsonTableElement(JArray array)
